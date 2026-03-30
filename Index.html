@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="QuizChat - Test your knowledge in JavaScript, Math and Science!" />
+  <meta name="theme-color" content="#7c3aed" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>QuizChat 🚀</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      height: 100%;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      font-family: 'Poppins', sans-serif;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: pan-y;
+      /* Richer, brighter galaxy gradient */
+      background: radial-gradient(ellipse at 70% 10%, #3b0764 0%, #1a0533 35%, #0d0d1f 70%, #000000 100%);
+    }
+
+    /* Full-screen centering wrapper */
+    #page-wrapper {
+      min-height: 100vh;
+      min-height: 100dvh;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: max(16px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    /* Glass card — brighter, more visible */
+    .glass {
+      background: rgba(255, 255, 255, 0.10);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      box-shadow:
+        0 0 0 1px rgba(168,85,247,0.1),
+        0 8px 40px rgba(124,58,237,0.3),
+        0 2px 8px rgba(0,0,0,0.6),
+        inset 0 1px 0 rgba(255,255,255,0.12);
+    }
+
+    /* Persistent ambient Three.js background */
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Ensure card and UI sit above bg */
+    #page-wrapper  { position: relative; z-index: 1; }
+    .credit-badge  { z-index: 10; }
+    #confetti-canvas { z-index: 9999; }
+
+    /* Confetti canvas */
+    #confetti-canvas {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 9999;
+      display: none;
+    }
+
+    /* Credit badge - bottom right, fixed */
+    .credit-badge {
+      position: fixed;
+      bottom: max(20px, env(safe-area-inset-bottom, 20px));
+      right: 20px;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      color: rgba(255,255,255,0.95);
+      background: rgba(168, 85, 247, 0.4);
+      border: 1px solid rgba(217, 70, 239, 0.6);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      padding: 12px 24px;
+      border-radius: 999px;
+      z-index: 50;
+      user-select: none;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow: 0 4px 16px rgba(168, 85, 247, 0.35);
+    }
+    .credit-badge:hover { 
+      color: #ffffff;
+      background: rgba(168,85,247, 0.75);
+      border-color: rgba(217, 70, 239, 1);
+      transform: translateY(-4px) scale(1.05);
+      box-shadow: 0 8px 24px rgba(168, 85, 247, 0.65);
+    }
+    .credit-badge:active {
+      transform: translateY(2px) scale(0.95);
+      box-shadow: 0 2px 8px rgba(168, 85, 247, 0.3);
+    }
+
+    /* Main card — fluid width with max-width caps per breakpoint */
+    .quiz-card {
+      width: 100%;
+      max-width: 420px;        /* default: Android/iPhone */
+      margin: 16px auto;
+    }
+    @media (min-width: 480px)  { .quiz-card { max-width: 460px; } }
+    @media (min-width: 640px)  { .quiz-card { max-width: 520px; margin: 24px auto; } }
+    @media (min-width: 768px)  { .quiz-card { max-width: 580px; } }
+    @media (min-width: 1024px) { .quiz-card { max-width: 620px; } }
+
+    /* Inner padding responsive */
+    .quiz-inner { padding: 24px 20px; }
+    @media (min-width: 480px)  { .quiz-inner { padding: 28px 24px; } }
+    @media (min-width: 640px)  { .quiz-inner { padding: 36px 32px; } }
+
+    /* Typography responsive */
+    .quiz-title { font-size: clamp(1.8rem, 8vw, 3rem); }
+    .quiz-question {
+      font-size: clamp(0.95rem, 3.5vw, 1.3rem);
+      line-height: 1.6;
+      text-shadow: 0 0 30px rgba(168,85,247,0.3);
+    }
+    .quiz-btn { font-size: clamp(0.85rem, 3vw, 1rem); }
+    .quiz-opt { font-size: clamp(0.85rem, 2.8vw, 1rem); }
+
+    /* Animations */
+    @keyframes fadeInUp  { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes fadeIn    { from{opacity:0} to{opacity:1} }
+    @keyframes slideUp   { from{opacity:0;transform:translateY(24px) scale(0.97)} to{opacity:1;transform:translateY(0) scale(1)} }
+    @keyframes zoomIn    { from{opacity:0;transform:scale(0.85)} to{opacity:1;transform:scale(1)} }
+    @keyframes popIn     { 0%{opacity:0;transform:scale(0.3) rotate(-10deg)} 70%{opacity:1;transform:scale(1.12) rotate(3deg)} 100%{opacity:1;transform:scale(1) rotate(0)} }
+    @keyframes shimmer   { 0%{background-position:-200% center} 100%{background-position:200% center} }
+    @keyframes pulseBorder { 0%,100%{box-shadow:0 0 0 0 rgba(168,85,247,0.4)} 50%{box-shadow:0 0 0 4px rgba(168,85,247,0.1)} }
+
+    .animate-fade-in-up { animation: fadeInUp 0.4s ease-out both; }
+    .animate-fade-in    { animation: fadeIn   0.4s ease-out both; }
+    .animate-slide-up   { animation: slideUp  0.45s cubic-bezier(0.4,0,0.2,1) both; }
+    .animate-zoom-in    { animation: zoomIn   0.45s cubic-bezier(0.175,0.885,0.32,1.275) both; }
+    .animate-pop-in     { animation: popIn    0.55s cubic-bezier(0.175,0.885,0.32,1.275) both; }
+
+    .shimmer-score {
+      background: linear-gradient(90deg,#4ade80 0%,#a3e635 25%,#34d399 50%,#4ade80 75%);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: shimmer 2.5s linear infinite;
+    }
+
+    /* Inputs & selects */
+    input, select, button {
+      min-height: 48px;
+      touch-action: manipulation;
+      -webkit-appearance: none;
+      appearance: none;
+      border-radius: 12px;
+      width: 100%;
+      display: block;
+      color: #ffffff;
+      font-weight: 600;
+      font-family: 'Poppins', sans-serif;
+      transition: all 0.2s ease;
+      border: 1px solid rgba(255,255,255,0.15);
+      outline: none;
+    }
+    select { cursor: pointer; }
+    input::placeholder { color: rgba(255,255,255,0.35); }
+
+    /* Option answer buttons — more visible */
+    .option-btn {
+      text-align: left;
+      background: rgba(88, 28, 170, 0.28);   /* visible purple tint */
+      border: 1px solid rgba(168, 85, 247, 0.45);
+      padding: 14px 16px;
+      border-radius: 14px;
+      cursor: pointer;
+      display: block;
+      width: 100%;
+      color: rgba(255,255,255,0.92);
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      transition: all 0.25s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    /* Shimmer sweep on hover */
+    .option-btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(105deg, transparent 40%, rgba(196,130,255,0.18) 50%, transparent 60%);
+      transform: translateX(-100%);
+      transition: transform 0.5s ease;
+    }
+    .option-btn:hover::after { transform: translateX(100%); }
+    .option-btn:hover {
+      background: rgba(124, 58, 237, 0.50);
+      border-color: rgba(196, 130, 255, 0.85);
+      transform: translateY(-3px);
+      box-shadow: 0 6px 24px rgba(168,85,247,0.40), 0 0 0 1px rgba(196,130,255,0.25);
+      color: #fff;
+    }
+    .option-btn:active { transform: scale(0.97); }
+
+    /* Question slide-in animation */
+    @keyframes questionIn {
+      from { opacity:0; transform: translateY(16px) scale(0.98); }
+      to   { opacity:1; transform: translateY(0) scale(1); }
+    }
+    .question-animate { animation: questionIn 0.45s cubic-bezier(0.34,1.56,0.64,1) both; }
+
+    /* ===== LOADER ===== */
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: #0a0010;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      /* Smooth, slow fade out */
+      transition: opacity 1.4s cubic-bezier(0.4, 0, 0.2, 1),
+                  transform 1.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    #loader.fade-out {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #loader-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .loader-content {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+    .loader-logo {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      animation: fadeInUp 0.8s ease both;
+    }
+    .loader-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, #8b5cf6, #d946ef, #ec4899);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 40px rgba(217,70,239,0.7), 0 0 80px rgba(168,85,247,0.3);
+      animation: loaderPulse 2s ease-in-out infinite;
+    }
+    @keyframes loaderPulse {
+      0%,100% { box-shadow: 0 0 40px rgba(217,70,239,0.7), 0 0 80px rgba(168,85,247,0.3); }
+      50%      { box-shadow: 0 0 60px rgba(217,70,239,1),   0 0 120px rgba(168,85,247,0.5); }
+    }
+    .loader-title {
+      font-size: clamp(2.5rem, 10vw, 4rem);
+      font-weight: 900;
+      background: linear-gradient(to right, #c4b5fd, #e879f9, #f9a8d4);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -0.04em;
+      animation: fadeInUp 0.9s 0.1s ease both;
+    }
+    .loader-tagline {
+      font-size: clamp(0.8rem, 3vw, 1rem);
+      color: rgba(196, 181, 253, 0.6);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      animation: fadeInUp 1s 0.2s ease both;
+    }
+    /* Progress bar */
+    .loader-bar-wrap {
+      width: clamp(200px, 60vw, 320px);
+      height: 4px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      animation: fadeInUp 1s 0.3s ease both;
+    }
+    .loader-bar {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(to right, #7c3aed, #d946ef, #ec4899);
+      box-shadow: 0 0 12px rgba(217,70,239,0.7);
+      /* NO CSS transition — driven smoothly by RAF */
+      will-change: width;
+    }
+    .loader-percent {
+      font-size: clamp(2rem, 8vw, 3rem);
+      font-weight: 900;
+      color: rgba(255,255,255,0.9);
+      letter-spacing: -0.02em;
+      line-height: 1;
+      animation: fadeInUp 1s 0.35s ease both;
+    }
+    .loader-status {
+      font-size: clamp(0.7rem, 2.5vw, 0.8rem);
+      color: rgba(196,181,253,0.5);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      animation: fadeInUp 1s 0.4s ease both;
+      min-height: 1.2em;
+    }
+
+    /* Hover effects for new elements */
+    .pranay-credit-wrap {
+      transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      cursor: pointer;
+    }
+    .pranay-credit-wrap:hover {
+      transform: scale(1.08) translateY(-2px);
+    }
+    .pranay-credit-wrap:hover p, .pranay-credit-wrap:active p {
+      text-shadow: 0 0 16px rgba(232,121,249,0.9);
+    }
+    
+    .logo-hover-area {
+      transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      cursor: pointer;
+    }
+    .logo-hover-area:hover {
+      transform: scale(1.05) translateY(-2px);
+    }
+    .logo-hover-area:hover .logo-icon-bg {
+      box-shadow: 0 0 40px rgba(217,70,239,0.8) !important;
+      transform: rotate(10deg) scale(1.1) !important;
+    }
+    .logo-hover-area:hover h1 {
+      text-shadow: 0 0 20px rgba(232,121,249,0.6);
+    }
+  </style>
+</head>
+
+<body>
+
+<!-- ===== THREE.JS LOADING SCREEN ===== -->
+<div id="loader">
+  <canvas id="loader-canvas"></canvas>
+  <div class="loader-content">
+    <div class="loader-logo">
+      <div class="loader-icon">
+        <svg width="34" height="34" fill="none" stroke="white" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+        </svg>
+      </div>
+      <span class="loader-title">QuizChat<span style="-webkit-text-fill-color:#f472b6;font-size:60%;">.</span></span>
+    </div>
+    <p class="loader-tagline">Test your knowledge</p>
+    <div class="loader-bar-wrap">
+      <div class="loader-bar" id="loader-bar"></div>
+    </div>
+    <div class="loader-percent" id="loader-percent">0%</div>
+    <p class="loader-status" id="loader-status">Initializing...</p>
+  </div>
+</div>
+<!-- ===== END LOADER ===== -->
+
+<!-- Persistent ambient Three.js background -->
+<canvas id="bg-canvas"></canvas>
+
+<div id="page-wrapper">
+
+<!-- Confetti -->
+<canvas id="confetti-canvas"></canvas>
+
+<!-- Credit Link -->
+<a href="https://www.instagram.com/ai_expertb?igsh=MWFyN3diODAxMHcxYQ==" target="_blank" rel="noopener noreferrer" class="credit-badge">by aiExpertb</a>
+
+<!-- CARD -->
+<div class="quiz-card">
+  <div class="glass quiz-inner rounded-2xl shadow-[0_8px_40px_rgba(120,40,200,0.25)] animate-zoom-in">
+
+    <!-- Logo -->
+    <div class="group logo-hover-area" id="logo-area" style="display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:28px;">
+      <div class="logo-icon-bg" style="position:relative;width:48px;height:48px;flex-shrink:0;border-radius:14px;background:linear-gradient(135deg,#8b5cf6,#d946ef,#ec4899);display:flex;align-items:center;justify-content:center;box-shadow:0 0 24px rgba(217,70,239,0.45);transition:all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
+        <svg width="26" height="26" fill="none" stroke="white" viewBox="0 0 24 24" style="animation:fadeIn 1s ease both;z-index:1;">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+        </svg>
+      </div>
+      <h1 class="quiz-title" style="font-weight:900;background:linear-gradient(to right,#c4b5fd,#e879f9,#f9a8d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;letter-spacing:-0.03em;line-height:1;transition:all 0.3s ease;">
+        QuizChat<span style="-webkit-text-fill-color:#f472b6;font-size:65%;">.</span>
+      </h1>
+    </div>
+
+    <!-- START -->
+    <div id="start" style="display:flex;flex-direction:column;gap:14px;">
+
+      <input id="name" type="text" placeholder="✏️  Your name"
+        style="background:rgba(17,24,39,0.8);padding:14px 16px;font-size:clamp(0.9rem,3vw,1rem);color:#ffffff;-webkit-text-fill-color:#ffffff;" />
+
+      <select id="subject"
+        style="background:rgba(17,24,39,0.8);padding:14px 16px;font-size:clamp(0.9rem,3vw,1rem);color:#ffffff;-webkit-text-fill-color:#ffffff;background-image:url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%2212%22 viewBox=%220 0 12 12%22><path fill=%22white%22 d=%22M6 8L1 3h10z%22/></svg>');background-repeat:no-repeat;background-position:right 14px center;">
+        <option value="all"     style="background:#1f2937;color:#ffffff;">📚 All Subjects</option>
+        <option value="JS"      style="background:#1f2937;color:white;">💻 JavaScript</option>
+        <option value="Math"    style="background:#1f2937;color:white;">🔢 Math</option>
+        <option value="Science" style="background:#1f2937;color:white;">🔬 Science</option>
+      </select>
+
+      <select id="level"
+        style="background:rgba(17,24,39,0.8);padding:14px 16px;font-size:clamp(0.9rem,3vw,1rem);color:#ffffff;-webkit-text-fill-color:#ffffff;background-image:url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%2212%22 viewBox=%220 0 12 12%22><path fill=%22white%22 d=%22M6 8L1 3h10z%22/></svg>');background-repeat:no-repeat;background-position:right 14px center;">
+        <option value="easy"   style="background:#1f2937;color:#ffffff;">😊 Easy</option>
+        <option value="medium" style="background:#1f2937;color:white;">🤔 Medium</option>
+        <option value="hard"   style="background:#1f2937;color:white;">🔥 Hard</option>
+      </select>
+
+      <button onclick="startQuiz(event)"
+        style="background:linear-gradient(to right,#7c3aed,#4f46e5);font-weight:700;letter-spacing:0.05em;font-size:clamp(1rem,4vw,1.15rem);padding:15px;margin-top:6px;cursor:pointer;box-shadow:0 4px 20px rgba(124,58,237,0.4);"
+        onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter=''"
+        ontouchstart="this.style.transform='scale(0.97)'" ontouchend="this.style.transform=''">
+        🚀 START QUIZ
+      </button>
+
+      <!-- Project credit -->
+      <div class="pranay-credit-wrap" style="display:flex;align-items:center;gap:8px;margin-top:12px;opacity:0.85;">
+        <div style="flex:1;height:1px;background:linear-gradient(to right,transparent,rgba(168,85,247,0.6));"></div>
+        <p style="font-size:clamp(0.65rem,2.4vw,0.78rem);font-weight:700;letter-spacing:0.15em;text-transform:uppercase;white-space:nowrap;
+          background:linear-gradient(to right,#c4b5fd,#e879f9);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;transition:text-shadow 0.3s ease;">
+          Project by Pranay B &nbsp;·&nbsp; 3rd Sem
+        </p>
+        <div style="flex:1;height:1px;background:linear-gradient(to left,transparent,rgba(168,85,247,0.6));"></div>
+      </div>
+    </div>
+
+    <!-- QUIZ -->
+    <div id="quiz" style="display:none;flex-direction:column;align-items:center;width:100%;">
+      <div style="width:100%;display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+        <span id="question-progress" style="font-size:clamp(0.7rem,2.5vw,0.8rem);font-weight:600;color:#c084fc;letter-spacing:0.08em;text-transform:uppercase;">Question 1 of 10</span>
+        <span id="timer" style="font-size:clamp(0.9rem,3vw,1rem);font-weight:700;background:rgba(126,34,206,0.2);color:#e9d5ff;padding:6px 14px;border-radius:999px;border:1px solid rgba(168,85,247,0.3);box-shadow:0 0 12px rgba(168,85,247,0.3);transition:all 0.3s;">01:00</span>
+      </div>
+      <h2 id="question" class="quiz-question" style="font-weight:600;margin-bottom:22px;text-align:center;color:white;width:100%;"></h2>
+      <div id="options" style="width:100%;display:flex;flex-direction:column;gap:10px;"></div>
+    </div>
+
+    <!-- REVIEW SINGLE -->
+    <div id="review-single" style="display:none;flex-direction:column;align-items:center;width:100%;">
+      <div style="width:100%;display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:8px;">
+        <span id="review-progress" style="font-size:clamp(0.7rem,2.5vw,0.8rem);font-weight:600;color:#93c5fd;letter-spacing:0.08em;text-transform:uppercase;flex-shrink:0;">Review: 1/10</span>
+        <span id="review-status" style="font-size:clamp(0.7rem,2.5vw,0.8rem);font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid;text-align:right;"></span>
+      </div>
+      <h2 id="review-question" class="quiz-question" style="font-weight:600;margin-bottom:20px;text-align:center;color:white;width:100%;"></h2>
+      <div id="review-options" style="width:100%;display:flex;flex-direction:column;gap:10px;"></div>
+      <div style="display:flex;gap:10px;margin-top:22px;width:100%;">
+        <button id="review-prev" onclick="prevReview(event)"
+          style="background:rgba(55,65,81,0.9);font-weight:700;font-size:clamp(0.8rem,2.8vw,0.9rem);padding:12px;cursor:pointer;flex-shrink:0;width:auto;min-width:80px;">⬅️ Prev</button>
+        <button onclick="exitReview(event)"
+          style="flex:1;background:linear-gradient(to right,#3b82f6,#4f46e5);font-weight:700;font-size:clamp(0.8rem,2.8vw,0.9rem);padding:12px;cursor:pointer;">Back to Score</button>
+        <button id="review-next" onclick="nextReview(event)"
+          style="background:rgba(55,65,81,0.9);font-weight:700;font-size:clamp(0.8rem,2.8vw,0.9rem);padding:12px;cursor:pointer;flex-shrink:0;width:auto;min-width:80px;">Next ➡️</button>
+      </div>
+    </div>
+
+    <!-- RESULT -->
+    <div id="result" style="display:none;flex-direction:column;align-items:center;width:100%;text-align:center;">
+      <div id="score-emoji" class="animate-pop-in" style="font-size:clamp(3rem,14vw,4.5rem);margin-bottom:8px;">🏆</div>
+      <p style="font-size:clamp(0.65rem,2.2vw,0.75rem);text-transform:uppercase;letter-spacing:0.2em;color:rgba(255,255,255,0.45);margin-bottom:4px;">Your Final Score</p>
+      <p id="score" class="shimmer-score" style="font-size:clamp(3.5rem,16vw,5.5rem);font-weight:900;line-height:1.1;margin-bottom:4px;"></p>
+      <p id="score-msg" style="font-size:clamp(0.8rem,2.8vw,0.9rem);color:rgba(255,255,255,0.55);margin-bottom:24px;font-style:italic;padding:0 8px;"></p>
+
+      <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
+        <div style="display:flex;gap:12px;">
+          <button onclick="submitScore(event)"
+            style="flex:1;background:linear-gradient(to right,#10b981,#0d9488);font-weight:700;font-size:clamp(0.85rem,3vw,0.95rem);padding:14px 8px;cursor:pointer;box-shadow:0 4px 14px rgba(16,185,129,0.3);">
+            Submit 🏆
+          </button>
+          <button onclick="restartQuiz(event)"
+            style="flex:1;background:linear-gradient(to right,#4b5563,#374151);font-weight:700;font-size:clamp(0.85rem,3vw,0.95rem);padding:14px 8px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">
+            <span class="retest-icon" style="display:inline-block;transition:transform 0.3s;">🔄</span> Retest
+          </button>
+        </div>
+        <button onclick="startReview(event)"
+          style="background:linear-gradient(to right,#3b82f6,#4f46e5);font-weight:700;font-size:clamp(0.85rem,3vw,0.95rem);padding:14px;cursor:pointer;letter-spacing:0.03em;box-shadow:0 4px 14px rgba(59,130,246,0.3);">
+          Review Detailed Answers 📝
+        </button>
+      </div>
+
+      <div id="leaderboard" style="display:none;margin-top:20px;width:100%;background:rgba(0,0,0,0.3);border-radius:16px;padding:16px 20px;text-align:left;border:1px solid rgba(255,255,255,0.08);"></div>
+    </div>
+
+  </div><!-- /quiz-inner -->
+</div><!-- /quiz-card -->
+</div><!-- /page-wrapper -->
+
+<script src="Script.js?v=10"></script>
+
+<!-- ====== AMBIENT BACKGROUND THREE.JS ====== -->
+<script>
+(function() {
+  const canvas = document.getElementById('bg-canvas');
+  const W = () => window.innerWidth;
+  const H = () => window.innerHeight;
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.setSize(W(), H());
+  renderer.setClearColor(0x000000, 0);
+
+  const scene  = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(55, W() / H(), 0.1, 200);
+  camera.position.z = 8;
+
+  // --- Drifting particle cloud ---
+  const ptCount = 350;
+  const ptPos = new Float32Array(ptCount * 3);
+  for (let i = 0; i < ptCount * 3; i++) ptPos[i] = (Math.random() - 0.5) * 24;
+  const ptGeo = new THREE.BufferGeometry();
+  ptGeo.setAttribute('position', new THREE.BufferAttribute(ptPos, 3));
+  const ptMesh = new THREE.Points(ptGeo, new THREE.PointsMaterial({
+    color: 0xa855f7, size: 0.055, transparent: true, opacity: 0.55, sizeAttenuation: true
+  }));
+  scene.add(ptMesh);
+
+  // --- Glowing torus rings (decorative, slow) ---
+  const ringData = [
+    { radius: 3.5, tube: 0.012, color: 0x8b5cf6, x: -4, y: 2,  z: -4, sx: 0.18, sy: 0.12 },
+    { radius: 2.8, tube: 0.010, color: 0xd946ef, x:  4, y:-2,  z: -6, sx:-0.14, sy: 0.20 },
+    { radius: 4.5, tube: 0.010, color: 0x6366f1, x:  1, y: 3,  z: -8, sx: 0.10, sy:-0.08 },
+    { radius: 2.2, tube: 0.012, color: 0xec4899, x: -3, y:-3,  z: -5, sx:-0.20, sy: 0.15 },
+  ];
+  const rings = ringData.map(d => {
+    const mesh = new THREE.Mesh(
+      new THREE.TorusGeometry(d.radius, d.tube, 6, 72),
+      new THREE.MeshBasicMaterial({ color: d.color, transparent: true, opacity: 0.55 })
+    );
+    mesh.position.set(d.x, d.y, d.z);
+    mesh.userData = { sx: d.sx, sy: d.sy };
+    scene.add(mesh);
+    return mesh;
+  });
+
+  // --- Subtle floating orbs in background ---
+  const bgOrbs = [];
+  const bgOrbColors = [0x7c3aed, 0xd946ef, 0xa855f7];
+  for (let i = 0; i < 5; i++) {
+    const m = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18 + Math.random() * 0.3, 10, 10),
+      new THREE.MeshBasicMaterial({ color: bgOrbColors[i%3], transparent: true, opacity: 0.18 })
+    );
+    m.position.set((Math.random()-0.5)*12, (Math.random()-0.5)*8, -3 - Math.random()*4);
+    m.userData = { vy: (Math.random()-0.5)*0.008, off: Math.random()*Math.PI*2 };
+    scene.add(m); bgOrbs.push(m);
+  }
+
+  window.addEventListener('resize', () => {
+    camera.aspect = W()/H();
+    camera.updateProjectionMatrix();
+    renderer.setSize(W(), H());
+  });
+
+  // Mouse parallax
+  let mx = 0, my = 0;
+  window.addEventListener('mousemove', e => {
+    mx = (e.clientX / W() - 0.5) * 0.6;
+    my = (e.clientY / H() - 0.5) * 0.4;
+  });
+  // Touch parallax
+  window.addEventListener('touchmove', e => {
+    if(e.touches[0]){
+      mx = (e.touches[0].clientX / W() - 0.5) * 0.4;
+      my = (e.touches[0].clientY / H() - 0.5) * 0.3;
+    }
+  }, {passive:true});
+
+  function animate(ts) {
+    requestAnimationFrame(animate);
+    const t = ts * 0.001;
+
+    // Gentle parallax camera drift
+    camera.position.x += (mx - camera.position.x) * 0.03;
+    camera.position.y += (-my - camera.position.y) * 0.03;
+
+    // Rotate particle cloud very slowly
+    ptMesh.rotation.y = t * 0.025;
+    ptMesh.rotation.x = Math.sin(t * 0.07) * 0.08;
+
+    // Rings spin independently
+    rings.forEach((r, i) => {
+      r.rotation.x += r.userData.sx * 0.008;
+      r.rotation.y += r.userData.sy * 0.008;
+      r.rotation.z  = t * 0.02 * (i % 2 === 0 ? 1 : -1);
+    });
+
+    // Orbs float gently
+    bgOrbs.forEach(o => {
+      o.position.y += Math.sin(t * 0.4 + o.userData.off) * 0.003;
+    });
+
+    renderer.render(scene, camera);
+  }
+  animate(0);
+})();
+</script>
+
+<script>
+// ============================================================
+//  THREE.JS  LOADING SCREEN  — smoother + slower
+// ============================================================
+(function () {
+  const loader   = document.getElementById('loader');
+  const canvas   = document.getElementById('loader-canvas');
+  const barEl    = document.getElementById('loader-bar');
+  const pctEl    = document.getElementById('loader-percent');
+  const statusEl = document.getElementById('loader-status');
+  const wrapper  = document.getElementById('page-wrapper');
+
+  // Hide the quiz behind the loader until revealed and prepare it to slide up grandly
+  wrapper.style.opacity = '0';
+  wrapper.style.transform = 'translateY(60px) scale(0.96)';
+
+  const messages = [
+    'Initializing engine\u2026',
+    'Loading questions\u2026',
+    'Warming up particles\u2026',
+    'Shuffling answers\u2026',
+    'Setting up leaderboard\u2026',
+    'Calibrating difficulty\u2026',
+    'Almost there\u2026',
+    '\uD83D\uDE80 Get ready to quiz!'
+  ];
+
+  // ---- THREE.JS ----
+  const W = () => window.innerWidth;
+  const H = () => window.innerHeight;
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(W(), H());
+  renderer.setClearColor(0x0a0010, 1);
+
+  const scene  = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, W() / H(), 0.1, 1000);
+  camera.position.z = 5;
+  scene.fog = new THREE.FogExp2(0x0a0010, 0.035);
+
+  // Stars
+  const starGeo = new THREE.BufferGeometry();
+  const starCount = 2200;
+  const pos = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount * 3; i++) pos[i] = (Math.random() - 0.5) * 80;
+  starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({
+    color: 0xc084fc, size: 0.07, transparent: true, opacity: 0.65, sizeAttenuation: true
+  }));
+  scene.add(stars);
+
+  // Torus knot
+  const knotGeo = new THREE.TorusKnotGeometry(1.1, 0.35, 160, 24, 2, 3);
+  const knot = new THREE.Mesh(knotGeo, new THREE.MeshPhongMaterial({
+    color: 0x7c3aed, emissive: 0x4c1d95, specular: 0xd946ef,
+    shininess: 90, transparent: true, opacity: 0.9
+  }));
+  scene.add(knot);
+
+  const knotWire = new THREE.Mesh(knotGeo, new THREE.MeshBasicMaterial({
+    color: 0xe879f9, wireframe: true, transparent: true, opacity: 0.15
+  }));
+  scene.add(knotWire);
+
+  // Floating orbs
+  const orbColors = [0x8b5cf6, 0xd946ef, 0xec4899, 0x6366f1, 0xa855f7, 0xc026d3];
+  const orbs = [];
+  for (let i = 0; i < 7; i++) {
+    const r = 0.1 + Math.random() * 0.28;
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(r, 20, 20),
+      new THREE.MeshPhongMaterial({
+        color: orbColors[i % orbColors.length],
+        emissive: orbColors[i % orbColors.length],
+        emissiveIntensity: 0.45,
+        transparent: true, opacity: 0.7
+      })
+    );
+    mesh.position.set(
+      (Math.random() - 0.5) * 8,
+      (Math.random() - 0.5) * 5,
+      (Math.random() - 0.5) * 3
+    );
+    mesh.userData = { speed: 0.25 + Math.random() * 0.4, offset: Math.random() * Math.PI * 2 };
+    scene.add(mesh);
+    orbs.push(mesh);
+  }
+
+  // Lights
+  scene.add(new THREE.AmbientLight(0x4c1d95, 1.5));
+  const pt1 = new THREE.PointLight(0xd946ef, 3, 22);
+  pt1.position.set(4, 4, 4); scene.add(pt1);
+  const pt2 = new THREE.PointLight(0x7c3aed, 2.5, 22);
+  pt2.position.set(-4, -4, 2); scene.add(pt2);
+
+  window.addEventListener('resize', () => {
+    camera.aspect = W() / H();
+    camera.updateProjectionMatrix();
+    renderer.setSize(W(), H());
+  });
+
+  // ---- RAF animation loop ----
+  let rafId;
+  function animate(ts) {
+    rafId = requestAnimationFrame(animate);
+    const t = ts * 0.001;
+    // Slow, dreamy rotation
+    knot.rotation.x = t * 0.22;
+    knot.rotation.y = t * 0.35;
+    knotWire.rotation.copy(knot.rotation);
+    stars.rotation.y = t * 0.012;
+    stars.rotation.x = Math.sin(t * 0.05) * 0.08;
+    orbs.forEach(o => {
+      o.position.y += Math.sin(t * o.userData.speed + o.userData.offset) * 0.002;
+      o.rotation.x = t * o.userData.speed * 0.3;
+      o.rotation.z = t * o.userData.speed * 0.15;
+    });
+    pt1.position.x = Math.sin(t * 0.5) * 5;
+    pt1.position.z = Math.cos(t * 0.4) * 5;
+    pt2.position.x = Math.cos(t * 0.3) * 5;
+    pt2.position.z = Math.sin(t * 0.45) * 5;
+    renderer.render(scene, camera);
+  }
+  animate(0);
+
+  // ---- Smooth eased progress via RAF ----
+  const TOTAL_DURATION = 6500; // 6.5 seconds — slow and cinematic
+  let startTime = null;
+  let lastDisplayed = -1;
+  let lastMsgIdx = -1;
+  let finished = false;
+
+  // Ease-in-out cubic: slow start, fast middle, slow end
+  function easeInOutCubic(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  function tickProgress(timestamp) {
+    if (finished) return;
+    if (!startTime) startTime = timestamp;
+
+    const elapsed  = timestamp - startTime;
+    const raw      = Math.min(elapsed / TOTAL_DURATION, 1);   // 0 → 1 linear
+    const eased    = easeInOutCubic(raw);                      // 0 → 1 eased
+    const pct      = Math.floor(eased * 100);                  // 0 → 100
+
+    // Update bar and number only when integer changes (avoids jitter)
+    if (pct !== lastDisplayed) {
+      lastDisplayed = pct;
+      barEl.style.width   = pct + '%';
+      pctEl.textContent   = pct + '%';
+
+      // Rotate status messages smoothly
+      const mIdx = Math.min(Math.floor((pct / 100) * messages.length), messages.length - 1);
+      if (mIdx !== lastMsgIdx) {
+        lastMsgIdx = mIdx;
+        // Fade message out and back in
+        statusEl.style.transition = 'opacity 0.4s ease';
+        statusEl.style.opacity = '0';
+        setTimeout(() => {
+          statusEl.textContent = messages[mIdx];
+          statusEl.style.opacity = '1';
+        }, 220);
+      }
+    }
+
+    if (raw < 1) {
+      requestAnimationFrame(tickProgress);
+    } else {
+      finished = true;
+      // Show final message
+      statusEl.style.opacity = '0';
+      setTimeout(() => {
+        statusEl.textContent = '\uD83D\uDE80  Launching QuizChat!';
+        statusEl.style.opacity = '1';
+      }, 220);
+
+      // Pause, then fade loader out slowly
+      setTimeout(() => {
+        loader.style.opacity = '0';
+        loader.style.transform = 'scale(1.05)';
+
+        // Simultaneously fade quiz in, scale up, and slide it up smoothly
+        wrapper.style.transition = 'opacity 1.2s cubic-bezier(0.4,0,0.2,1), transform 1.2s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
+        wrapper.style.opacity = '1';
+        wrapper.style.transform = 'translateY(0) scale(1)';
+
+        // Remove loader from DOM after transition
+        setTimeout(() => {
+          loader.style.display = 'none';
+          cancelAnimationFrame(rafId);
+          renderer.dispose();
+        }, 1500);
+      }, 700);
+    }
+  }
+
+  requestAnimationFrame(tickProgress);
+
+})();
+</script>
+
+</body>
+</html>
